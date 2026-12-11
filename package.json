@@ -1,0 +1,33 @@
+{
+  "name": "@botify/sdk",
+  "version": "1.0.0",
+  "description": "Conflict-free modular Discord bot developer SDK and Runtime Host for Botify Marketplace modules.",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "npm run build && node --experimental-strip-types --test tests/sdk.test.ts"
+  },
+  "peerDependencies": {
+    "discord.js": "^14.16.0"
+  },
+  "peerDependenciesMeta": {
+    "discord.js": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "typescript": "^5.7.3"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "license": "MIT"
+}

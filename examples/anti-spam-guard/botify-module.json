@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "name": "anti-spam-guard",
+  "version": "1.0.0",
+  "description": "High-priority message flood protection that stops downstream handlers on spam.",
+  "main": "src/index.ts",
+  "sdkVersion": "^1.0.0",
+  "category": "moderation",
+  "intents": ["Guilds", "GuildMessages", "MessageContent"],
+  "env": [
+    {
+      "key": "SPAM_MAX_LINKS",
+      "required": false,
+      "secret": false,
+      "description": "Maximum allowed URLs per message before flagging."
+    }
+  ]
+}

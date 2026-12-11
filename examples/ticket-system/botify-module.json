@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "name": "ticket-system",
+  "version": "1.2.0",
+  "description": "Support ticket panels with scoped button handling and audit transcripts.",
+  "main": "src/index.ts",
+  "sdkVersion": "^1.0.0",
+  "category": "support",
+  "intents": ["Guilds", "GuildMessages"],
+  "commands": [
+    {
+      "name": "ticket",
+      "description": "Open a new support ticket"
+    }
+  ],
+  "env": [
+    {
+      "key": "TICKET_CATEGORY_ID",
+      "required": true,
+      "secret": false,
+      "description": "Discord category ID where ticket channels are created."
+    }
+  ]
+}

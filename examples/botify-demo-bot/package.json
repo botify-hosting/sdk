@@ -1,0 +1,17 @@
+{
+  "name": "botify-demo-bot",
+  "version": "1.0.0",
+  "description": "Interactive Discord.js v14 showcase bot for Botify featuring slash commands, live polls, support ticket modals, telemetry, and reminders.",
+  "private": true,
+  "type": "module",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js"
+  },
+  "dependencies": {
+    "discord.js": "^14.18.0"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

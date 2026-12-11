@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 1,
+  "name": "community-xp-ranks",
+  "version": "1.0.0",
+  "description": "Server XP leveling, rank cards, configurable cooldowns, multiplier boosts, and interactive leaderboards built on @botify/sdk.",
+  "main": "src/index.js",
+  "sdkVersion": "^1.0.0",
+  "category": "engagement",
+  "intents": [
+    "Guilds",
+    "GuildMessages"
+  ],
+  "commands": [
+    {
+      "name": "rank",
+      "description": "View your current XP level, progress bar, and server rank."
+    },
+    {
+      "name": "leaderboard",
+      "description": "Display the top active members with live refresh controls."
+    },
+    {
+      "name": "xp-boost",
+      "description": "Inspect or adjust the active server XP multiplier."
+    }
+  ],
+  "env": [
+    {
+      "key": "XP_PER_MESSAGE",
+      "required": false,
+      "secret": false,
+      "description": "Base XP awarded per eligible message (default: 15)."
+    },
+    {
+      "key": "XP_COOLDOWN_SECONDS",
+      "required": false,
+      "secret": false,
+      "description": "Minimum seconds between XP awards per user to prevent spam farming (default: 30)."
+    },
+    {
+      "key": "XP_LEVEL_UP_CHANNEL_ID",
+      "required": false,
+      "secret": false,
+      "description": "Optional Discord channel ID where level-up announcements are posted."
+    }
+  ]
+}
