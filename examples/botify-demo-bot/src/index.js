@@ -1,4 +1,11 @@
 import { Client, Events, GatewayIntentBits, REST, Routes } from "discord.js";
+import {
+  BotifyRuntimeHost,
+  adaptDiscordInteraction,
+  loadModulesFromDirectory,
+  mapIntentNamesToBits,
+  normalizeDiscordMessage,
+} from "@botify/sdk";
 import { commandDefinitions } from "./commands.js";
 import { handlePollButton, handlePollCommand } from "./features/polls.js";
 import { clearAllReminders, handleRemindCommand } from "./features/reminders.js";
@@ -7,30 +14,51 @@ import { handleTicketButton, handleTicketCommand, handleTicketModalSubmit } from
 
 const token = process.env.DISCORD_TOKEN?.trim();
 if (!token) {
-  console.error("[botify-demo-bot] Missing DISCORD_TOKEN environment variable. Add it in Project -> Environments.");
+  console.error("[botify-demo-bot] Missing DISCORD_TOKEN environment variable. Add it in Bot -> Settings.");
   process.exit(1);
 }
 
+// Automatically discover and load any enabled Botify Marketplace add-ons mounted into BOTIFY_MODULES_DIR.
+const moduleHost = new BotifyRuntimeHost({ collisionPolicy: "namespace" });
+const loadedModules = await loadModulesFromDirectory(moduleHost);
+await moduleHost.start();
+
+const intentBits = new Set([
+  GatewayIntentBits.Guilds,
+  ...mapIntentNamesToBits(moduleHost.getRequiredIntents(), GatewayIntentBits),
+]);
+
 const client = new Client({
-  intents: [GatewayIntentBits.Guilds],
+  intents: Array.from(intentBits),
 });
+
+const allCommandDefinitions = [
+  ...commandDefinitions,
+  ...moduleHost.getRegisteredCommands().map((cmd) => ({
+    name: cmd.name,
+    description: cmd.description || "Botify add-on command",
+  })),
+];
 
 async function syncGuildCommands(rest, appId, guildId, guildName) {
   try {
-    await rest.put(Routes.applicationGuildCommands(appId, guildId), { body: commandDefinitions });
-    console.log(`[botify-demo-bot] Synced ${commandDefinitions.length} slash commands to guild "${guildName}" (${guildId})`);
+    await rest.put(Routes.applicationGuildCommands(appId, guildId), { body: allCommandDefinitions });
+    console.log(
+      `[botify-demo-bot] Synced ${allCommandDefinitions.length} slash commands (${loadedModules.length} add-on(s)) to guild "${guildName}" (${guildId})`
+    );
   } catch (err) {
     console.error(`[botify-demo-bot] Failed to sync commands for guild ${guildId}:`, err?.message ?? err);
   }
 }
 
 client.once(Events.ClientReady, async (readyClient) => {
-  console.log(`[botify-demo-bot] Logged in as ${readyClient.user.tag} across ${readyClient.guilds.cache.size} guild(s).`);
+  console.log(
+    `[botify-demo-bot] Logged in as ${readyClient.user.tag} across ${readyClient.guilds.cache.size} guild(s) with ${loadedModules.length} add-on(s).`
+  );
 
   const rest = new REST({ version: "10" }).setToken(token);
   const appId = readyClient.application.id;
 
-  // Register commands per guild so they appear immediately (<1s) for live demos.
   const explicitGuildId = process.env.DISCORD_GUILD_ID?.trim();
   if (explicitGuildId) {
     await syncGuildCommands(rest, appId, explicitGuildId, "DISCORD_GUILD_ID");
@@ -40,10 +68,9 @@ client.once(Events.ClientReady, async (readyClient) => {
     }
   }
 
-  // Also register globally as a fallback for any newly added servers.
   try {
-    await rest.put(Routes.applicationCommands(appId), { body: commandDefinitions });
-    console.log(`[botify-demo-bot] Registered ${commandDefinitions.length} global slash commands.`);
+    await rest.put(Routes.applicationCommands(appId), { body: allCommandDefinitions });
+    console.log(`[botify-demo-bot] Registered ${allCommandDefinitions.length} global slash commands.`);
   } catch (err) {
     console.error("[botify-demo-bot] Global command sync failed:", err?.message ?? err);
   }
@@ -55,12 +82,29 @@ client.on(Events.GuildCreate, async (guild) => {
   await syncGuildCommands(rest, client.application.id, guild.id, guild.name);
 });
 
+client.on(Events.MessageCreate, async (message) => {
+  if (loadedModules.length === 0) return;
+  try {
+    await moduleHost.emitEvent("messageCreate", normalizeDiscordMessage(message));
+  } catch (err) {
+    console.error("[botify-demo-bot] Module messageCreate error:", err);
+  }
+});
+
 client.on(Events.InteractionCreate, async (interaction) => {
   try {
+    // Route attached Botify Marketplace module slash commands and scoped component buttons first.
+    if (loadedModules.length > 0 && (interaction.isChatInputCommand() || interaction.isButton())) {
+      const handled = await moduleHost.handleInteraction(adaptDiscordInteraction(interaction));
+      if (handled) {
+        return;
+      }
+    }
+
     if (interaction.isChatInputCommand()) {
       switch (interaction.commandName) {
         case "status":
-          await interaction.reply(buildStatusPayload(client));
+          await interaction.reply(buildStatusPayload(client, loadedModules));
           return;
         case "poll":
           await handlePollCommand(interaction);
@@ -81,7 +125,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
 
     if (interaction.isButton()) {
       if (interaction.customId === "status:refresh") {
-        await interaction.update(buildStatusPayload(client));
+        await interaction.update(buildStatusPayload(client, loadedModules));
         return;
       }
       if (interaction.customId.startsWith("poll:")) {
@@ -110,15 +154,16 @@ client.on(Events.InteractionCreate, async (interaction) => {
   }
 });
 
-function shutdown(signal) {
+async function shutdown(signal) {
   console.log(`[botify-demo-bot] Received ${signal}, shutting down cleanly...`);
   clearAllReminders();
+  await moduleHost.stop().catch(() => {});
   client.destroy();
   process.exit(0);
 }
 
-process.on("SIGTERM", () => shutdown("SIGTERM"));
-process.on("SIGINT", () => shutdown("SIGINT"));
+process.on("SIGTERM", () => void shutdown("SIGTERM"));
+process.on("SIGINT", () => void shutdown("SIGINT"));
 
 client.login(token).catch((err) => {
   console.error("[botify-demo-bot] Discord login failed:", err?.message ?? err);

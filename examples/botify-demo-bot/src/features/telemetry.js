@@ -16,14 +16,18 @@ function formatUptime(seconds) {
   return parts.join(" ");
 }
 
-export function buildStatusPayload(client) {
+export function buildStatusPayload(client, loadedModules = []) {
   const mem = process.memoryUsage();
   const heapUsedMb = (mem.heapUsed / (1024 * 1024)).toFixed(1);
   const rssMb = (mem.rss / (1024 * 1024)).toFixed(1);
   const ping = client.ws.ping >= 0 ? `${Math.round(client.ws.ping)} ms` : "warming up";
+  const addonsSummary =
+    loadedModules.length > 0
+      ? loadedModules.map((m) => `${m.name}@${m.version}`).join(", ")
+      : "None attached";
 
   const embed = new EmbedBuilder()
-    .setColor(0x10b981)
+    .setColor(0x5a899f)
     .setTitle("Botify Runtime Telemetry")
     .setDescription(
       `Bot **${client.user?.tag ?? "Online"}** is connected and serving slash commands from an isolated Botify container.`
@@ -34,6 +38,7 @@ export function buildStatusPayload(client) {
       { name: "Runtime", value: `\`Node ${process.version}\``, inline: true },
       { name: "Memory (Heap / RSS)", value: `\`${heapUsedMb} MiB / ${rssMb} MiB\``, inline: true },
       { name: "Servers", value: `\`${client.guilds.cache.size}\``, inline: true },
+      { name: "Attached Add-ons", value: `\`${addonsSummary}\``, inline: true },
       {
         name: "Live Sessions",
         value: `\`${getActivePollCount()} polls · ${getOpenTicketCount()} tickets · ${getActiveReminderCount()} reminders\``,

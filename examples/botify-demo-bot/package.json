@@ -9,6 +9,7 @@
     "start": "node src/index.js"
   },
   "dependencies": {
+    "@botify/sdk": "file:./vendor/botify-sdk-1.0.0.tgz",
     "discord.js": "^14.18.0"
   },
   "engines": {
