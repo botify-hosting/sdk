@@ -72,11 +72,12 @@ client.once(Events.ClientReady, async (readyClient) => {
     }
   }
 
+  // Clear global commands when guild commands are synced so Discord never shows duplicate entries.
   try {
-    await rest.put(Routes.applicationCommands(appId), { body: allCommandDefinitions });
-    console.log(`[botify-demo-bot] Registered ${allCommandDefinitions.length} global slash commands.`);
+    await rest.put(Routes.applicationCommands(appId), { body: [] });
+    console.log("[botify-demo-bot] Cleared global commands to prevent guild/global duplicates.");
   } catch (err) {
-    console.error("[botify-demo-bot] Global command sync failed:", err?.message ?? err);
+    console.error("[botify-demo-bot] Could not clear global commands:", err?.message ?? err);
   }
 });
 
