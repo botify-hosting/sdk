@@ -1,3 +1,4 @@
+import { register } from "node:module";
 import { Client, Events, GatewayIntentBits, REST, Routes } from "discord.js";
 import {
   BotifyRuntimeHost,
@@ -5,7 +6,10 @@ import {
   loadModulesFromDirectory,
   mapIntentNamesToBits,
   normalizeDiscordMessage,
-} from "@botify/sdk";
+} from "../lib/botify-sdk/index.js";
+
+// Resolve `import ... from "@botify/sdk"` for any attached Marketplace module loaded at runtime.
+register("./sdkResolver.js", import.meta.url);
 import { commandDefinitions } from "./commands.js";
 import { handlePollButton, handlePollCommand } from "./features/polls.js";
 import { clearAllReminders, handleRemindCommand } from "./features/reminders.js";
