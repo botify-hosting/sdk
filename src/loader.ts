@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { loadPolyglotSubprocessModule } from "./polyglotBridge.js";
 import { BotifyRuntimeHost } from "./runtimeHost.js";
 import type { BotifyModuleDefinition, BotifyModuleManifest } from "./types.js";
 
@@ -8,6 +9,7 @@ export interface LoadedModuleInfo {
     readonly id: string;
     readonly name: string;
     readonly version: string;
+    readonly runtime: string;
     readonly directory: string;
     readonly main: string;
 }
@@ -16,6 +18,7 @@ interface ModuleIndexEntry {
     readonly name: string;
     readonly version?: string;
     readonly main?: string;
+    readonly runtime?: string;
     readonly dir?: string;
 }
 
@@ -45,17 +48,23 @@ export async function loadModulesFromDirectory(
                 manifest = JSON.parse(readFileSync(manifestPath, "utf8")) as BotifyModuleManifest;
             }
             const mainRel = manifest?.main ?? candidate.main ?? "src/index.js";
+            const moduleRuntime = (manifest?.runtime ?? candidate.runtime ?? "nodejs").trim().toLowerCase();
             const entryAbs = resolve(candidate.dir, mainRel);
             const rootAbs = resolve(candidate.dir);
             if (!entryAbs.startsWith(rootAbs)) {
                 console.error(`[botify-sdk] Refusing to load module outside its directory: ${candidate.dir}`);
                 continue;
             }
-            const imported = (await import(pathToFileURL(entryAbs).href)) as {
-                default?: BotifyModuleDefinition;
-                module?: BotifyModuleDefinition;
-            };
-            const definition = imported.default ?? imported.module;
+            let definition: BotifyModuleDefinition | undefined;
+            if (moduleRuntime === "python" || moduleRuntime === "java") {
+                definition = await loadPolyglotSubprocessModule(candidate.dir, entryAbs, moduleRuntime, manifest);
+            } else {
+                const imported = (await import(pathToFileURL(entryAbs).href)) as {
+                    default?: BotifyModuleDefinition;
+                    module?: BotifyModuleDefinition;
+                };
+                definition = imported.default ?? imported.module;
+            }
             if (!definition || typeof definition !== "object" || !definition.id) {
                 console.error(`[botify-sdk] Module entry '${entryAbs}' did not export a defineModule(...) default export.`);
                 continue;
@@ -65,10 +74,13 @@ export async function loadModulesFromDirectory(
                 id: definition.id,
                 name: manifest?.name ?? definition.id,
                 version: manifest?.version ?? candidate.version ?? "1.0.0",
+                runtime: moduleRuntime,
                 directory: candidate.dir,
                 main: mainRel
             });
-            console.log(`[botify-sdk] Loaded attached module '${definition.id}' (${manifest?.version ?? candidate.version ?? "1.0.0"})`);
+            console.log(
+                `[botify-sdk] Loaded attached module '${definition.id}' (${manifest?.version ?? candidate.version ?? "1.0.0"}, runtime=${moduleRuntime})`
+            );
         } catch (err) {
             console.error(`[botify-sdk] Failed to load module from '${candidate.dir}':`, err);
         }
@@ -77,7 +89,7 @@ export async function loadModulesFromDirectory(
     return loaded;
 }
 
-function discoverModuleDirs(rootDir: string): { dir: string; main?: string; version?: string }[] {
+function discoverModuleDirs(rootDir: string): { dir: string; main?: string; version?: string; runtime?: string }[] {
     const indexPath = join(rootDir, "modules.json");
     if (existsSync(indexPath)) {
         try {
@@ -87,7 +99,8 @@ function discoverModuleDirs(rootDir: string): { dir: string; main?: string; vers
                     .map((entry) => ({
                         dir: entry.dir ? resolve(entry.dir) : join(rootDir, entry.name),
                         main: entry.main,
-                        version: entry.version
+                        version: entry.version,
+                        runtime: entry.runtime
                     }))
                     .filter((item) => existsSync(item.dir));
             }

@@ -4,6 +4,7 @@ export { ScopedComponentRouter } from "./componentRouter.js";
 export { CentralizedCommandRegistry, CommandCollisionError } from "./commandRegistry.js";
 export { BotifyRuntimeHost } from "./runtimeHost.js";
 export { loadModulesFromDirectory, type LoadedModuleInfo } from "./loader.js";
+export { loadPolyglotSubprocessModule } from "./polyglotBridge.js";
 export {
     normalizeDiscordReplyPayload,
     adaptDiscordInteraction,

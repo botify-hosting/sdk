@@ -48,6 +48,7 @@ export interface BotifyModuleManifest {
     readonly version: string;
     readonly description?: string;
     readonly main: string;
+    readonly runtime?: "nodejs" | "python" | "java" | string;
     readonly sdkVersion?: string;
     readonly category?: string;
     readonly intents?: readonly GatewayIntentName[];

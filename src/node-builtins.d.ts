@@ -16,3 +16,19 @@ declare module "node:path" {
 declare module "node:url" {
     export function pathToFileURL(path: string): { readonly href: string };
 }
+
+declare module "node:child_process" {
+    export interface ChildProcess {
+        readonly stdin: { write(chunk: string): boolean } | null;
+        readonly stdout: { on(event: "data", cb: (chunk: { toString(enc?: string): string }) => void): void } | null;
+        readonly stderr: { on(event: "data", cb: (chunk: { toString(enc?: string): string }) => void): void } | null;
+        on(event: "exit", cb: (code: number | null) => void): void;
+        kill(signal?: string): boolean;
+    }
+    export function spawn(
+        command: string,
+        args: readonly string[],
+        options?: { cwd?: string; env?: Record<string, string | undefined>; stdio?: [string, string, string] }
+    ): ChildProcess;
+}
+
