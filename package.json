@@ -17,7 +17,7 @@
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "test": "npm run build && node --experimental-strip-types --test tests/sdk.test.ts"
+    "test": "npm run build && node --experimental-strip-types --test tests/sdk.test.ts tests/loader.test.ts"
   },
   "peerDependencies": {
     "discord.js": "^14.16.0"
